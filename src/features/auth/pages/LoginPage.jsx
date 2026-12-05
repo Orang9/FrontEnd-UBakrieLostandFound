@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Banner } from '../../../components/ui/Banner.jsx';
+import { LOGOUT_MESSAGES, takeLogoutReason } from '../../../lib/session.js';
 import { useForm } from 'react-hook-form';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useToast } from '../../../app/providers/ToastProvider.jsx';
@@ -24,6 +27,9 @@ export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { notify } = useToast();
+  const [logoutMessage] = useState(
+    () => LOGOUT_MESSAGES[takeLogoutReason()] ?? '',
+  );
   const {
     register,
     handleSubmit,
@@ -65,6 +71,7 @@ export function LoginPage() {
     <section className="auth-content">
       <h1>Masuk</h1>
       <p className="auth-subtitle">Gunakan NIM dan kata sandi akun Anda</p>
+      {logoutMessage && <Banner variant="warning">{logoutMessage}</Banner>}
       <form className="auth-form" noValidate onSubmit={handleSubmit(onSubmit)}>
         <label className="auth-field" htmlFor="nim">
           <span>NIM</span>

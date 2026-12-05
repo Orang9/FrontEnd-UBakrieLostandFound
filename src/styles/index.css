@@ -6654,3 +6654,37 @@ a {
   gap: 8px;
   min-height: 44px;
 }
+
+/* Foto barang seragam: gambar selalu mengisi kotak thumbnail tanpa keluar
+   dari card, apa pun ukuran/rasio foto aslinya. */
+.catalog-item-thumbnail,
+.claim-item-thumbnail,
+.profile-history-thumbnail {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.catalog-item-thumbnail > img,
+.claim-item-thumbnail > img,
+.profile-history-thumbnail > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+}
+.claim-item-summary {
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .claim-item-thumbnail {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+  .claim-item-lock {
+    top: 32px;
+    left: 32px;
+  }
+}
