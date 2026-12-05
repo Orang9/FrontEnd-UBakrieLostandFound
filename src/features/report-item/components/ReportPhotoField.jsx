@@ -53,7 +53,7 @@ export function ReportPhotoField({ errors, isSensitive, register }) {
 
   return (
     <div className="report-field">
-      <span>Foto barang (JPG / PNG, maks {MAX_PHOTO_SIZE_MB} MB)</span>
+      <span>Foto barang (wajib, JPG / PNG, maks {MAX_PHOTO_SIZE_MB} MB)</span>
       <div className="report-photo-row">
         <PhotoPreview file={selectedFile} isSensitive={isSensitive} />
         <label className="report-upload-button">

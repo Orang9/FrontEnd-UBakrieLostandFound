@@ -16,6 +16,9 @@ export const CLAIM_STATUS = Object.freeze({
 });
 
 export const STATUS_LABELS = Object.freeze({
+  REVIEW_PENDING: 'Menunggu Tinjauan',
+  DONATED: 'Didonasikan',
+  ARCHIVED: 'Diarsipkan',
   PENDING: 'Menunggu Persetujuan',
   SECURED: 'Tersedia',
   CLAIMED: 'Diklaim',
@@ -30,6 +33,9 @@ export const STATUS_LABELS = Object.freeze({
 });
 
 export const STATUS_TONES = Object.freeze({
+  REVIEW_PENDING: 'warning',
+  DONATED: 'neutral',
+  ARCHIVED: 'neutral',
   PENDING: 'warning',
   SECURED: 'success',
   CLAIMED: 'info',

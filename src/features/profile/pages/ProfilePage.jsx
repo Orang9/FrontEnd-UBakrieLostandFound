@@ -40,6 +40,25 @@ function formatTimelineTime(value) {
   }).format(date);
 }
 
+// Jadwal pengambilan = tanggal (kolom DATE, tanpa jam) + jam slot.
+// Jangan diubah lewat new Date() karena tanggal tanpa jam akan dibaca sebagai
+// UTC tengah malam dan tampil pukul 07.00 WIB.
+function formatScheduleTime(claim) {
+  const rawDate = claim.scheduled_date;
+  if (!rawDate) return '-';
+  const [year, month, day] = String(rawDate).slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return String(rawDate);
+  const dateLabel = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date(year, month - 1, day));
+  const toHm = (value) => (value ? String(value).slice(0, 5).replace(':', '.') : '');
+  const start = toHm(claim.slot_start_time);
+  const end = toHm(claim.slot_end_time);
+  if (!start) return dateLabel;
+  return `${dateLabel}, ${start}${end ? `–${end}` : ''} WIB`;
+}
+
 function buildClaimSteps(claim, status) {
   const submittedTime = formatTimelineTime(
     claim.submittedAt ?? claim.create_at,
@@ -100,7 +119,7 @@ function buildClaimSteps(claim, status) {
     {
       key: 'SCHEDULED',
       label: 'Jadwal dipilih (TERJADWAL)',
-      time: isScheduled ? formatTimelineTime(claim.scheduled_date) : '-',
+      time: isScheduled ? formatScheduleTime(claim) : '-',
       complete: isScheduled,
     },
     {
@@ -180,6 +199,15 @@ function normalizeReport(report) {
     DIKLAIM: 'CLAIMED',
     DIDONASIKAN: 'DONATED',
   };
+  // Status tinjauan admin lebih dulu: laporan yang belum diterima admin
+  // belum tampil di katalog, jadi tidak boleh berlabel "Tersedia" (BUG-03).
+  const reviewStatus = String(report.report_review_status ?? '').toLowerCase();
+  const reviewOverride =
+    reviewStatus === 'pending'
+      ? 'REVIEW_PENDING'
+      : reviewStatus === 'rejected'
+        ? 'REJECTED'
+        : null;
 
   return {
     ...report,
@@ -198,7 +226,7 @@ function normalizeReport(report) {
       ),
     },
     type: reportType === 'lost' ? 'Hilang' : 'Temuan',
-    status: statusAliases[rawStatus] ?? rawStatus,
+    status: reviewOverride ?? statusAliases[rawStatus] ?? rawStatus,
     date: formatShortDate(date),
   };
 }

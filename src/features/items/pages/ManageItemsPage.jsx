@@ -12,6 +12,20 @@ import {
 } from '../../admin/api/adminApi.js';
 import { formatShortDate } from '../../../lib/format.js';
 
+function formatReviewTime(value) {
+  if (!value) return 'waktu tidak tercatat';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  }).format(date);
+}
+
 const rejectionReasons = [
   'Laporan iseng / tidak valid',
   'Informasi laporan tidak lengkap',
@@ -77,8 +91,12 @@ export function ManageItemsPage() {
             ? {
                 reason: item.rejection_reason,
                 note: item.rejection_note,
-                by: item.rejected_by || '-',
-                at: item.rejected_at || '-',
+                by:
+                  item.reviewer_name ||
+                  item.manage_admin_name ||
+                  item.rejected_by ||
+                  'Admin BEM',
+                at: formatReviewTime(item.reviewed_at || item.rejected_at),
               }
             : undefined,
         })),

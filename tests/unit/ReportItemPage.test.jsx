@@ -98,12 +98,13 @@ describe('ReportItemPage', () => {
     expect(
       await screen.findByText('Nama barang wajib diisi.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Sensitif' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Umum' })).toBeChecked();
+    expect(screen.getByText('Foto barang wajib diunggah.')).toBeInTheDocument();
     expect(screen.getByText('Lokasi wajib diisi.')).toBeInTheDocument();
     expect(screen.getByText('Tanggal wajib diisi.')).toBeInTheDocument();
     expect(screen.getByText('Waktu wajib diisi.')).toBeInTheDocument();
 
-    expect(validateReportPhoto(undefined)).toBe(true);
+    expect(validateReportPhoto(undefined)).toBe('Foto barang wajib diunggah.');
     expect(
       validateReportPhoto(
         new File(['image'], 'photo.gif', { type: 'image/gif' }),

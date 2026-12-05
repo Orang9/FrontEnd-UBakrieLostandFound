@@ -8,7 +8,7 @@ export function validateReportPhoto(file) {
     typeof FileList !== 'undefined' && file instanceof FileList
       ? file.item(0)
       : file;
-  if (!selectedFile) return true;
+  if (!selectedFile) return 'Foto barang wajib diunggah.';
   if (!ACCEPTED_PHOTO_TYPES.includes(selectedFile.type))
     return 'Foto harus berformat JPG atau PNG.';
   if (selectedFile.size > MAX_PHOTO_SIZE_BYTES)

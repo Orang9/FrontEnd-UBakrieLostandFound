@@ -1,10 +1,92 @@
 import { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { KpiCard } from '../../../components/domain/KpiCard.jsx';
-import { getDashboardSummary } from '../api/dashboardApi.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import {
+  downloadAnnualReport,
+  downloadMonthlyReport,
+  getDashboardSummary,
+  getReportSummary,
+} from '../api/dashboardApi.js';
+
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+function currentJakartaMonth() {
+  // en-CA menghasilkan format YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(new Date())
+    .slice(0, 7);
+}
+
+function formatHandover(days) {
+  if (days === null || days === undefined || days === '') return '-';
+  return `${days} hari`;
+}
 
 export function DashboardPage() {
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(currentJakartaMonth);
+  const [selectedYear, setSelectedYear] = useState(() =>
+    Number(currentJakartaMonth().slice(0, 4)),
+  );
+  const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState('');
+  const [downloading, setDownloading] = useState('');
+  const [downloadError, setDownloadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setSummaryError('');
+    getReportSummary(selectedYear)
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        setSummary(null);
+        setSummaryError(
+          requestError.response?.data?.message ||
+            'Ringkasan bulanan tidak dapat dimuat.',
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedYear]);
+
+  async function handleDownload(kind) {
+    setDownloading(kind);
+    setDownloadError('');
+    try {
+      if (kind === 'monthly') await downloadMonthlyReport(selectedMonth);
+      else await downloadAnnualReport(selectedYear);
+    } catch {
+      setDownloadError(
+        'Laporan PDF tidak dapat diunduh. Periksa koneksi lalu coba lagi.',
+      );
+    } finally {
+      setDownloading('');
+    }
+  }
+
+  const months = summary?.months ?? [];
+  const chartMax = Math.max(
+    1,
+    ...months.map((month) =>
+      Math.max(month.total_reports || 0, month.claims_submitted || 0),
+    ),
+  );
+  const currentYear = Number(currentJakartaMonth().slice(0, 4));
+  const yearOptions = [currentYear, currentYear - 1, currentYear - 2];
 
   useEffect(() => {
     getDashboardSummary()
@@ -64,7 +146,7 @@ export function DashboardPage() {
         <KpiCard
           label="Rasio Klaim Berhasil"
           value={
-            dashboard?.claims?.success_rate_percentage
+            dashboard?.claims?.success_rate_percentage !== undefined
               ? `${dashboard.claims.success_rate_percentage}%`
               : '-'
           }
@@ -72,7 +154,7 @@ export function DashboardPage() {
         />
         <KpiCard
           label="Rata-rata Waktu Serah-Terima"
-          value={dashboard?.claims?.avg_handover_turnaround_days ?? '-'}
+          value={formatHandover(dashboard?.claims?.avg_handover_turnaround_days)}
           detail="Rata-rata pemrosesan"
         />
         <KpiCard
@@ -87,8 +169,25 @@ export function DashboardPage() {
           <div className="admin-panel-heading">
             <div>
               <h2>Laporan &amp; Klaim per Bulan</h2>
-              <p>Ringkasan bulanan belum disediakan oleh API dashboard.</p>
+              <p>
+                {summary
+                  ? `${summary.totals?.total_reports ?? 0} laporan dan ${summary.totals?.claims_submitted ?? 0} klaim sepanjang ${summary.year}`
+                  : summaryError || 'Memuat ringkasan bulanan...'}
+              </p>
             </div>
+            <label className="dashboard-year-select">
+              <span>Tahun</span>
+              <select
+                value={selectedYear}
+                onChange={(event) => setSelectedYear(Number(event.target.value))}
+              >
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <div
             className="dashboard-chart"
@@ -99,24 +198,32 @@ export function DashboardPage() {
               <span className="is-reports">Laporan</span>
               <span className="is-claims">Klaim</span>
             </div>
-            <div className="dashboard-chart-grid">
-              {distribution.map(({ label, count }) => (
-                <div className="dashboard-chart-month" key={label}>
-                  <div className="dashboard-chart-bars">
-                    <span
-                      className="dashboard-chart-bar is-reports"
-                      style={{ height: `${(Math.min(count, 30) / 30) * 100}%` }}
-                      title={`${count} barang`}
-                    />
-                    <span
-                      className="dashboard-chart-bar is-claims"
-                      style={{ height: '0%' }}
-                      title="Data klaim bulanan tidak tersedia"
-                    />
+            <div className="dashboard-chart-grid is-yearly">
+              {(months.length
+                ? months
+                : SHORT_MONTHS.map((_, index) => ({ month: index + 1 }))
+              ).map((month) => {
+                const reports = month.total_reports || 0;
+                const claims = month.claims_submitted || 0;
+                const label = SHORT_MONTHS[month.month - 1];
+                return (
+                  <div className="dashboard-chart-month" key={month.month}>
+                    <div className="dashboard-chart-bars">
+                      <span
+                        className="dashboard-chart-bar is-reports"
+                        style={{ height: `${(reports / chartMax) * 100}%` }}
+                        title={`${label}: ${reports} laporan`}
+                      />
+                      <span
+                        className="dashboard-chart-bar is-claims"
+                        style={{ height: `${(claims / chartMax) * 100}%` }}
+                        title={`${label}: ${claims} klaim`}
+                      />
+                    </div>
+                    <span className="dashboard-chart-month-label">{label}</span>
                   </div>
-                  <span className="dashboard-chart-month-label">{label}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </article>
@@ -154,6 +261,75 @@ export function DashboardPage() {
             ))}
           </div>
         </article>
+      </section>
+
+      <section
+        className="admin-panel dashboard-report-panel"
+        aria-label="Unduh laporan periodik"
+      >
+        <div className="admin-panel-heading">
+          <div>
+            <h2>Laporan Periodik (PDF)</h2>
+            <p>
+              Laporan bulanan berisi detail barang masuk, serah-terima, dan
+              donasi. Laporan Tahunan menggabungkan 12 laporan bulanan.
+            </p>
+          </div>
+        </div>
+        <div className="dashboard-report-actions">
+          <div className="dashboard-report-row">
+            <label>
+              <span>Bulan</span>
+              <input
+                type="month"
+                value={selectedMonth}
+                max={currentJakartaMonth()}
+                onChange={(event) => setSelectedMonth(event.target.value)}
+              />
+            </label>
+            <Button
+              type="button"
+              onClick={() => handleDownload('monthly')}
+              disabled={!selectedMonth || Boolean(downloading)}
+            >
+              <Download size={16} aria-hidden="true" />
+              {downloading === 'monthly'
+                ? 'Menyiapkan...'
+                : 'Unduh Laporan Bulanan'}
+            </Button>
+          </div>
+          <div className="dashboard-report-row">
+            <label>
+              <span>Tahun</span>
+              <select
+                value={selectedYear}
+                onChange={(event) => setSelectedYear(Number(event.target.value))}
+              >
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => handleDownload('annual')}
+              disabled={Boolean(downloading)}
+            >
+              <Download size={16} aria-hidden="true" />
+              {downloading === 'annual'
+                ? 'Menyiapkan...'
+                : 'Unduh Laporan Tahunan'}
+            </Button>
+          </div>
+        </div>
+        {downloadError && (
+          <p className="admin-data-note" role="alert">
+            {downloadError}
+          </p>
+        )}
       </section>
     </div>
   );
