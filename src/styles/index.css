@@ -6688,3 +6688,37 @@ a {
     left: 32px;
   }
 }
+
+/* Kisi-kisi pertanyaan klaim */
+.claim-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-warning-soft);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.claim-hint > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+.admin-item-question-block {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+.admin-item-hint-field input,
+.admin-item-verification-fields input[name='verification-hint'] {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  font: inherit;
+}

@@ -114,12 +114,19 @@ describe('ManageItemsPage verification questions', () => {
     fireEvent.change(within(report).getByLabelText('Pertanyaan 1'), {
       target: { value: 'Apa ciri khusus barang ini?' },
     });
+    fireEvent.change(
+      within(report).getByLabelText('Kisi-kisi (opsional, tampil ke pemohon)'),
+      { target: { value: 'Perhatikan bagian bawah barang' } },
+    );
     fireEvent.click(
       within(report).getByRole('button', { name: 'Simpan & Terima' }),
     );
 
     expect(approveAdminItem).toHaveBeenCalledWith(11, [
-      'Apa ciri khusus barang ini?',
+      {
+        question: 'Apa ciri khusus barang ini?',
+        hint: 'Perhatikan bagian bawah barang',
+      },
     ]);
   });
 
@@ -141,7 +148,7 @@ describe('ManageItemsPage verification questions', () => {
     );
 
     expect(configureAdminItemVerificationQuestions).toHaveBeenCalledWith(13, [
-      'Sebutkan isi dompet.',
+      { question: 'Sebutkan isi dompet.', hint: null },
     ]);
   });
 

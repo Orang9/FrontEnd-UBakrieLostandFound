@@ -7,9 +7,14 @@ import {
   approveAdminItem,
   configureAdminItemVerificationQuestions,
   getAdminItems,
+  getAdminItemVerificationQuestions,
   rejectAdminItem,
   restoreAdminItem,
+  updateAdminItemVerificationQuestion,
 } from '../../admin/api/adminApi.js';
+
+const HINT_MAX_LENGTH = 255;
+const emptyQuestion = () => ({ question: '', hint: '' });
 import { formatShortDate } from '../../../lib/format.js';
 
 function formatReviewTime(value) {
@@ -45,8 +50,11 @@ export function ManageItemsPage() {
   const [activeFilter, setActiveFilter] = useState('Pending');
   const [rejectingId, setRejectingId] = useState(null);
   const [questionEditorId, setQuestionEditorId] = useState(null);
-  const [questionDraft, setQuestionDraft] = useState(['']);
+  const [questionDraft, setQuestionDraft] = useState([emptyQuestion()]);
   const [savingQuestionItemId, setSavingQuestionItemId] = useState(null);
+  const [hintEditorId, setHintEditorId] = useState(null);
+  const [hintDraft, setHintDraft] = useState([]);
+  const [hintStatus, setHintStatus] = useState('idle');
   const { notify } = useToast();
 
   async function refreshReports() {
@@ -145,23 +153,85 @@ export function ManageItemsPage() {
 
   function openQuestionEditor(report) {
     setQuestionEditorId(report.id);
+    setHintEditorId(null);
     setQuestionDraft(
-      report.claimQuestions.length ? [...report.claimQuestions] : [''],
+      report.claimQuestions.length
+        ? report.claimQuestions.map((question) => ({ question, hint: '' }))
+        : [emptyQuestion()],
     );
   }
 
-  function updateQuestion(index, value) {
+  function updateQuestion(index, field, value) {
     setQuestionDraft((current) =>
-      current.map((question, questionIndex) =>
-        questionIndex === index ? value : question,
+      current.map((entry, questionIndex) =>
+        questionIndex === index ? { ...entry, [field]: value } : entry,
       ),
     );
   }
 
   function addQuestion() {
     setQuestionDraft((current) =>
-      current.length < 10 ? [...current, ''] : current,
+      current.length < 10 ? [...current, emptyQuestion()] : current,
     );
+  }
+
+  async function openHintEditor(report) {
+    setQuestionEditorId(null);
+    setHintEditorId(report.id);
+    setHintDraft([]);
+    setHintStatus('loading');
+    try {
+      const questions = await getAdminItemVerificationQuestions(report.id);
+      setHintDraft(
+        questions.map((question) => ({
+          id: question.question_id,
+          question: question.question_text,
+          hint: question.hint ?? '',
+          original: question.hint ?? '',
+        })),
+      );
+      setHintStatus('idle');
+    } catch (requestError) {
+      setHintStatus('idle');
+      setHintEditorId(null);
+      notify(
+        requestError.response?.data?.message ||
+          'Pertanyaan verifikasi tidak dapat dimuat.',
+        'error',
+      );
+    }
+  }
+
+  async function saveHints(event, report) {
+    event.preventDefault();
+    const changed = hintDraft.filter(
+      (entry) => entry.hint.trim() !== entry.original.trim(),
+    );
+    if (changed.some((entry) => entry.hint.trim().length > HINT_MAX_LENGTH)) {
+      notify(`Kisi-kisi maksimal ${HINT_MAX_LENGTH} karakter.`, 'error');
+      return;
+    }
+    if (!changed.length) {
+      setHintEditorId(null);
+      return;
+    }
+    setHintStatus('saving');
+    try {
+      for (const entry of changed) {
+        await updateAdminItemVerificationQuestion(report.id, entry.id, {
+          hint: entry.hint.trim() || null,
+        });
+      }
+      notify('Kisi-kisi berhasil disimpan.', 'success');
+      setHintEditorId(null);
+    } catch (requestError) {
+      notify(
+        requestError.response?.data?.message || 'Kisi-kisi gagal disimpan.',
+        'error',
+      );
+    } finally {
+      setHintStatus('idle');
+    }
   }
 
   function removeQuestion(index) {
@@ -174,11 +244,18 @@ export function ManageItemsPage() {
 
   async function saveVerificationQuestions(event, report) {
     event.preventDefault();
-    const questions = questionDraft.map((question) => question.trim());
+    const questions = questionDraft.map((entry) => ({
+      question: entry.question.trim(),
+      hint: entry.hint.trim() || null,
+    }));
+    if (questions.some(({ hint }) => hint && hint.length > HINT_MAX_LENGTH)) {
+      notify(`Kisi-kisi maksimal ${HINT_MAX_LENGTH} karakter.`, 'error');
+      return;
+    }
     if (
       questions.length < 1 ||
       questions.length > 10 ||
-      questions.some((question) => !question || question.length > 500)
+      questions.some(({ question }) => !question || question.length > 500)
     ) {
       notify(
         'Masukkan 1–10 pertanyaan, masing-masing maksimal 500 karakter.',
@@ -447,6 +524,23 @@ export function ManageItemsPage() {
                           Atur Pertanyaan Klaim
                         </Button>
                       )}
+                    {report.status === 'Diterima' &&
+                      report.reportType === 'found' &&
+                      report.claimQuestionCount > 0 && (
+                        <Button
+                          variant="secondary"
+                          type="button"
+                          onClick={() =>
+                            hintEditorId === report.id
+                              ? setHintEditorId(null)
+                              : openHintEditor(report)
+                          }
+                        >
+                          {hintEditorId === report.id
+                            ? 'Tutup Kisi-kisi'
+                            : 'Kelola Kisi-kisi'}
+                        </Button>
+                      )}
                     {report.status === 'Ditolak' && (
                       <>
                         <Button
@@ -478,29 +572,53 @@ export function ManageItemsPage() {
                         <p>
                           Pemohon klaim akan menjawab pertanyaan ini. Isi 1–10
                           pertanyaan; jawaban akan diperiksa manual oleh Admin
-                          BEM.
+                          BEM. Kisi-kisi membantu pemohon memahami maksud
+                          pertanyaan, jadi jangan tuliskan jawabannya.
                         </p>
                       </div>
                       <span>{questionDraft.length}/10</span>
                     </div>
                     <div className="admin-item-verification-fields">
-                      {questionDraft.map((question, index) => (
-                        <label
-                          className="admin-field"
+                      {questionDraft.map((entry, index) => (
+                        <div
+                          className="admin-field admin-item-question-block"
                           key={`${report.id}-question-${index}`}
                         >
-                          Pertanyaan {index + 1}
-                          <textarea
-                            name="verification-question"
-                            rows="2"
-                            maxLength={500}
-                            required
-                            value={question}
-                            onChange={(event) =>
-                              updateQuestion(index, event.target.value)
-                            }
-                            placeholder="Contoh: Apa ciri khusus barang yang tidak terlihat pada foto?"
-                          />
+                          <label className="admin-field">
+                            Pertanyaan {index + 1}
+                            <textarea
+                              name="verification-question"
+                              rows="2"
+                              maxLength={500}
+                              required
+                              value={entry.question}
+                              onChange={(event) =>
+                                updateQuestion(
+                                  index,
+                                  'question',
+                                  event.target.value,
+                                )
+                              }
+                              placeholder="Contoh: Apa ciri khusus barang yang tidak terlihat pada foto?"
+                            />
+                          </label>
+                          <label className="admin-field admin-item-hint-field">
+                            Kisi-kisi (opsional, tampil ke pemohon)
+                            <input
+                              name="verification-hint"
+                              type="text"
+                              maxLength={HINT_MAX_LENGTH}
+                              value={entry.hint}
+                              onChange={(event) =>
+                                updateQuestion(
+                                  index,
+                                  'hint',
+                                  event.target.value,
+                                )
+                              }
+                              placeholder="Contoh: Sebutkan warna dan letak stikernya"
+                            />
+                          </label>
                           {questionDraft.length > 1 && (
                             <button
                               className="admin-item-question-remove"
@@ -510,7 +628,7 @@ export function ManageItemsPage() {
                               Hapus pertanyaan
                             </button>
                           )}
-                        </label>
+                        </div>
                       ))}
                     </div>
                     <div className="admin-item-verification-actions">
@@ -543,6 +661,69 @@ export function ManageItemsPage() {
                           : report.status === 'Pending'
                             ? 'Simpan & Terima'
                             : 'Simpan Pertanyaan'}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+
+                {hintEditorId === report.id && (
+                  <form
+                    className="admin-item-verification-form"
+                    onSubmit={(event) => saveHints(event, report)}
+                  >
+                    <div className="admin-item-verification-heading">
+                      <div>
+                        <h3>Kisi-kisi pertanyaan klaim</h3>
+                        <p>
+                          Kisi-kisi tampil di bawah pertanyaan pada halaman
+                          Ajukan Klaim. Beri arahan tanpa menyebut jawabannya.
+                        </p>
+                      </div>
+                    </div>
+                    {hintStatus === 'loading' ? (
+                      <p className="admin-data-note">Memuat pertanyaan...</p>
+                    ) : (
+                      <div className="admin-item-verification-fields">
+                        {hintDraft.map((entry, index) => (
+                          <label className="admin-field" key={entry.id}>
+                            {index + 1}. {entry.question}
+                            <input
+                              type="text"
+                              name="verification-hint"
+                              maxLength={HINT_MAX_LENGTH}
+                              value={entry.hint}
+                              placeholder="Kisi-kisi (kosongkan bila tidak perlu)"
+                              onChange={(event) =>
+                                setHintDraft((current) =>
+                                  current.map((item) =>
+                                    item.id === entry.id
+                                      ? { ...item, hint: event.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    <div className="admin-item-verification-actions">
+                      <Button
+                        className="admin-item-cancel-button"
+                        variant="secondary"
+                        type="button"
+                        disabled={hintStatus === 'saving'}
+                        onClick={() => setHintEditorId(null)}
+                      >
+                        Batal
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={hintStatus !== 'idle' || !hintDraft.length}
+                      >
+                        {hintStatus === 'saving'
+                          ? 'Menyimpan...'
+                          : 'Simpan Kisi-kisi'}
                       </Button>
                     </div>
                   </form>

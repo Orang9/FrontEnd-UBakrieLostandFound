@@ -41,6 +41,13 @@ export function normalizeItem(raw = {}) {
     description: raw.description ?? '',
     imageUrl: getMediaUrl(raw.image_url || raw.imageUrl || raw.image_path),
     claimQuestions: raw.claimQuestions ?? raw.claim_questions ?? [],
+    claimQuestionDetails:
+      raw.claimQuestionDetails ??
+      raw.claim_question_details ??
+      (raw.claimQuestions ?? raw.claim_questions ?? []).map((question) => ({
+        question,
+        hint: null,
+      })),
     icon: raw.icon ?? (category === 'Sensitif' ? 'wallet' : 'backpack'),
   };
 }

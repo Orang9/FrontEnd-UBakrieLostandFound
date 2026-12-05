@@ -25,6 +25,26 @@ export async function configureAdminItemVerificationQuestions(
   return data;
 }
 
+export async function getAdminItemVerificationQuestions(itemId) {
+  const { data } = await apiClient.get(
+    `/admin/items/${encodeURIComponent(itemId)}/verification-questions`,
+  );
+  return data?.data ?? [];
+}
+
+// payload: { hint?, answer_key? }
+export async function updateAdminItemVerificationQuestion(
+  itemId,
+  questionId,
+  payload,
+) {
+  const { data } = await apiClient.patch(
+    `/admin/items/${encodeURIComponent(itemId)}/verification-questions/${encodeURIComponent(questionId)}`,
+    payload,
+  );
+  return data?.data ?? data;
+}
+
 export async function rejectAdminItem(itemId, payload) {
   const { data } = await apiClient.patch(
     `/admin/items/${encodeURIComponent(itemId)}/reject`,

@@ -5,6 +5,7 @@ import {
   Backpack,
   KeyRound,
   Laptop,
+  Lightbulb,
   LockKeyhole,
   Upload,
   Wallet,
@@ -123,6 +124,9 @@ export function ClaimPage() {
   }
 
   const questions = item.claimQuestions ?? [];
+  const hints = questions.map(
+    (_, index) => item.claimQuestionDetails?.[index]?.hint ?? null,
+  );
   const cannotClaim =
     item.status !== ITEM_STATUS.AVAILABLE || questions.length === 0;
 
@@ -217,14 +221,26 @@ export function ClaimPage() {
                     htmlFor={`claim-answer-${index}`}
                     key={question}
                   >
-                    <span>
+                    <span id={`claim-question-${index}`}>
                       {index + 1}. {question}
                     </span>
+                    {hints[index] && (
+                      <span className="claim-hint" id={`claim-hint-${index}`}>
+                        <Lightbulb size={15} aria-hidden="true" />
+                        <span>
+                          <strong>Kisi-kisi:</strong> {hints[index]}
+                        </span>
+                      </span>
+                    )}
                     <input
                       id={`claim-answer-${index}`}
                       type="text"
                       placeholder={'Tulis jawaban Anda'}
                       aria-invalid={Boolean(errors.answers?.[index])}
+                      aria-labelledby={`claim-question-${index}`}
+                      aria-describedby={
+                        hints[index] ? `claim-hint-${index}` : undefined
+                      }
                       {...register(`answers.${index}`, {
                         required: 'Jawaban verifikasi wajib diisi.',
                       })}

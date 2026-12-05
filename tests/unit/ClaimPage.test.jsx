@@ -39,6 +39,18 @@ beforeEach(() => {
       'Sebutkan isi dompet selain kartu identitas',
       'Warna / ciri khusus dompet',
     ],
+    claim_question_details: [
+      {
+        order: 1,
+        question: 'Sebutkan isi dompet selain kartu identitas',
+        hint: null,
+      },
+      {
+        order: 2,
+        question: 'Warna / ciri khusus dompet',
+        hint: 'Sebutkan warna utama dan bahannya',
+      },
+    ],
   });
   createClaim.mockResolvedValue({
     status: 'success',
@@ -110,6 +122,10 @@ describe('ClaimPage', () => {
     expect(
       screen.getByText('Status setelah dikirim: PENDING'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Sebutkan warna utama dan bahannya'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Kisi-kisi:')).toHaveLength(1);
   });
 
   it('renders and submits the configured number of verification questions', async () => {
